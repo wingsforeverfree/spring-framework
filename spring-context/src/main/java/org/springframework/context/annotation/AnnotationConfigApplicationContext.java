@@ -63,11 +63,15 @@ public class AnnotationConfigApplicationContext extends GenericApplicationContex
 	/**
 	 * Create a new AnnotationConfigApplicationContext that needs to be populated
 	 * through {@link #register} calls and then manually {@linkplain #refresh refreshed}.
+	 * <p>学习笔记：父类已创建 BeanFactory，这里准备注解读取器和包扫描器，
+	 * 不会自动调用 refresh()。无入参；构造方法不返回值。
 	 */
 	public AnnotationConfigApplicationContext() {
 		StartupStep createAnnotatedBeanDefReader = getApplicationStartup().start("spring.context.annotated-bean-reader.create");
+		// 当前容器作为注册器传入；创建 reader 时就会注册注解基础设施的 BeanDefinition。
 		this.reader = new AnnotatedBeanDefinitionReader(this);
 		createAnnotatedBeanDefReader.end();
+		// 这里只创建扫描器；显式调用 scan() 时才通过它扫描指定包。
 		this.scanner = new ClassPathBeanDefinitionScanner(this);
 	}
 
@@ -84,12 +88,17 @@ public class AnnotationConfigApplicationContext extends GenericApplicationContex
 	/**
 	 * Create a new AnnotationConfigApplicationContext, deriving bean definitions
 	 * from the given component classes and automatically refreshing the context.
+	 * <p>学习笔记：依次完成“准备容器 → 注册配置类 → 刷新容器”，与测试中分别调用
+	 * 无参构造方法、register()、refresh() 的主线相同。构造方法不返回值。
 	 * @param componentClasses one or more component classes &mdash; for example,
 	 * {@link Configuration @Configuration} classes
 	 */
 	public AnnotationConfigApplicationContext(Class<?>... componentClasses) {
+		// 创建容器，并注册内置处理器的 BeanDefinition
 		this();
+		// 注册我们传入的 AppConfig 配置类的 BeanDefinition
 		register(componentClasses);
+		// 刷新容器
 		refresh();
 	}
 
@@ -155,6 +164,8 @@ public class AnnotationConfigApplicationContext extends GenericApplicationContex
 	 * Register one or more component classes to be processed.
 	 * <p>Note that {@link #refresh()} must be called in order for the context
 	 * to fully process the new classes.
+	 * <p>学习笔记：通过 reader 把配置类注册为 BeanDefinition；配置类中的
+	 * @Bean、@Import、@ComponentScan 等内容留待 refresh() 阶段解析。返回：无。
 	 * @param componentClasses one or more component classes &mdash; for example,
 	 * {@link Configuration @Configuration} classes
 	 * @see #scan(String...)

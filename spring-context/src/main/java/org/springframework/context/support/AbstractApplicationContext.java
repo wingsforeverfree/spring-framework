@@ -570,6 +570,7 @@ public abstract class AbstractApplicationContext extends DefaultResourceLoader
 
 				StartupStep beanPostProcess = this.applicationStartup.start("spring.context.beans.post-process");
 				// Invoke factory processors registered as beans in the context.
+				// 在 BeanFactory 创建之后，对容器中的配置类定义进行进一步解析，注册更多 BeanDefinition
 				invokeBeanFactoryPostProcessors(beanFactory);
 				// Register bean processors that intercept bean creation.
 				registerBeanPostProcessors(beanFactory);
@@ -751,6 +752,11 @@ public abstract class AbstractApplicationContext extends DefaultResourceLoader
 	 * Instantiate and invoke all registered BeanFactoryPostProcessor beans,
 	 * respecting explicit order if given.
 	 * <p>Must be called before singleton instantiation.
+	 * <p>学习笔记：这里会提前获取并调用 BeanFactoryPostProcessor 实例，而不是
+	 * 等到后面预实例化普通单例时才创建它们。ConfigurationClassPostProcessor
+	 * 就是在委托方法内部通过 getBean() 创建后，再参与配置解析的。
+	 * @param beanFactory 当前容器使用的 BeanFactory，包含此前注册的处理器及配置类定义
+	 * <p>返回：无。
 	 */
 	protected void invokeBeanFactoryPostProcessors(ConfigurableListableBeanFactory beanFactory) {
 		PostProcessorRegistrationDelegate.invokeBeanFactoryPostProcessors(beanFactory, getBeanFactoryPostProcessors());

@@ -134,6 +134,7 @@ public abstract class AnnotationConfigUtils {
 	 * @param registry the registry to operate on
 	 */
 	public static void registerAnnotationConfigProcessors(BeanDefinitionRegistry registry) {
+		// 注册注解基础设施的定义，source 默认不指定；返回：无，非执行后置处理器的入口。
 		registerAnnotationConfigProcessors(registry, null);
 	}
 
@@ -144,6 +145,8 @@ public abstract class AnnotationConfigUtils {
 	 * that this registration was triggered from. May be {@code null}.
 	 * @return a Set of BeanDefinitionHolders, containing all bean definitions
 	 * that have actually been registered by this call
+	 * <p>学习笔记：容器构造期间就会走到这里。为后续配置解析、依赖注入等能力
+	 * 注册基础设施定义；containsBeanDefinition 判断避免重复注册。
 	 */
 	public static Set<BeanDefinitionHolder> registerAnnotationConfigProcessors(
 			BeanDefinitionRegistry registry, @Nullable Object source) {
@@ -161,12 +164,14 @@ public abstract class AnnotationConfigUtils {
 		Set<BeanDefinitionHolder> beanDefs = new LinkedHashSet<>(8);
 
 		if (!registry.containsBeanDefinition(CONFIGURATION_ANNOTATION_PROCESSOR_BEAN_NAME)) {
+			// refresh() 时再创建并调用该处理器，解析 @Configuration、@Bean、@Import 等。
 			RootBeanDefinition def = new RootBeanDefinition(ConfigurationClassPostProcessor.class);
 			def.setSource(source);
 			beanDefs.add(registerPostProcessor(registry, def, CONFIGURATION_ANNOTATION_PROCESSOR_BEAN_NAME));
 		}
 
 		if (!registry.containsBeanDefinition(AUTOWIRED_ANNOTATION_PROCESSOR_BEAN_NAME)) {
+			// 这里只登记定义；后续注册为 BeanPostProcessor，参与构造器选择和字段、方法注入。
 			RootBeanDefinition def = new RootBeanDefinition(AutowiredAnnotationBeanPostProcessor.class);
 			def.setSource(source);
 			beanDefs.add(registerPostProcessor(registry, def, AUTOWIRED_ANNOTATION_PROCESSOR_BEAN_NAME));
@@ -209,6 +214,13 @@ public abstract class AnnotationConfigUtils {
 		return beanDefs;
 	}
 
+	/**
+	 * 将后置处理器定义标记为基础设施并注册，尚不创建处理器实例。
+	 * @param registry 接收定义的注册器，本链路中为注解 ApplicationContext
+	 * @param definition 后置处理器的 BeanDefinition
+	 * @param beanName Spring 内部约定的处理器名称
+	 * @return 包含已注册定义和名称的包装对象
+	 */
 	private static BeanDefinitionHolder registerPostProcessor(
 			BeanDefinitionRegistry registry, RootBeanDefinition definition, String beanName) {
 

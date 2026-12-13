@@ -59,10 +59,18 @@ class AnnotationConfigApplicationContextTests {
 		assertThat(beans).hasSize(1);
 	}
 
+	/**
+	 * 学习入口：分开观察创建容器、注册配置类和刷新容器三个阶段。
+	 * <p>无入参；返回：无，通过断言验证配置类和 Bean 已被容器识别。
+	 */
 	@Test
 	void registerAndRefresh() {
+		// ① 父类创建 BeanFactory；reader 构造期间先注册内部处理器的 BeanDefinition。
 		AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
+		// ② 注册两个配置类的定义。可在 DefaultListableBeanFactory.registerBeanDefinition 打断点。
+		// 跟踪 reader.register → doRegisterBean → ReaderUtils → context → beanFactory，观察定义入 Map。
 		context.register(Config.class, NameConfig.class);
+		// ③ 从这里进入下一阶段：解析配置类、注册 BeanPostProcessor、预实例化非懒加载单例。
 		context.refresh();
 
 		context.getBean("testBean");

@@ -56,6 +56,13 @@ final class PostProcessorRegistrationDelegate {
 	}
 
 
+	/**
+	 * 按阶段和顺序获取、调用工厂后置处理器，先处理注册器后置处理器。
+	 * <p>学习笔记：ConfigurationClassPostProcessor 的 BeanDefinition 已在容器构造时
+	 * 注册，本方法通过 getBean() 获取其实例，再调用它解析配置类。返回：无。
+	 * @param beanFactory 保存 BeanDefinition 并负责创建处理器实例的工厂
+	 * @param beanFactoryPostProcessors 通过容器编程式添加的处理器实例，不是从定义查出的名称列表
+	 */
 	public static void invokeBeanFactoryPostProcessors(
 			ConfigurableListableBeanFactory beanFactory, List<BeanFactoryPostProcessor> beanFactoryPostProcessors) {
 
@@ -99,16 +106,23 @@ final class PostProcessorRegistrationDelegate {
 			List<BeanDefinitionRegistryPostProcessor> currentRegistryProcessors = new ArrayList<>();
 
 			// First, invoke the BeanDefinitionRegistryPostProcessors that implement PriorityOrdered.
+			// 先按类型找出处理器名称，不是在这里逐个实例化处理器；false 表示不为类型查询提前初始化 FactoryBean。
 			String[] postProcessorNames =
 					beanFactory.getBeanNamesForType(BeanDefinitionRegistryPostProcessor.class, true, false);
 			for (String ppName : postProcessorNames) {
 				if (beanFactory.isTypeMatch(ppName, PriorityOrdered.class)) {
+					// 关键断点：ConfigurationClassPostProcessor 实现了 PriorityOrdered，会走到这里。
+					// ppName 为 org.springframework.context.annotation.internalConfigurationAnnotationProcessor。
+					// getBean() 缓存未命中时，根据其定义进入 doGetBean → createBean → doCreateBean，
+					// 完成实例化、属性填充和初始化；返回的是处理器对象，不是 BeanDefinition。
+					// F8 执行后展开 currentRegistryProcessors，即可看到这个实例；原定义仍保留在容器中。
 					currentRegistryProcessors.add(beanFactory.getBean(ppName, BeanDefinitionRegistryPostProcessor.class));
 					processedBeans.add(ppName);
 				}
 			}
 			sortPostProcessors(currentRegistryProcessors, beanFactory);
 			registryProcessors.addAll(currentRegistryProcessors);
+			// 实例准备好后才执行回调：解析已注册的 Config、NameConfig，并为其 @Bean 方法注册定义。
 			invokeBeanDefinitionRegistryPostProcessors(currentRegistryProcessors, registry, beanFactory.getApplicationStartup());
 			currentRegistryProcessors.clear();
 
@@ -301,6 +315,10 @@ final class PostProcessorRegistrationDelegate {
 
 	/**
 	 * Invoke the given BeanDefinitionRegistryPostProcessor beans.
+	 * <p>学习笔记：集合中已经是处理器实例；这里调用实例方法，不负责创建处理器。返回：无。
+	 * @param postProcessors 本轮已获取并排序的注册器后置处理器实例
+	 * @param registry 用于读取现有定义和注册新增定义的注册器，此链路中为 BeanFactory
+	 * @param applicationStartup 记录启动阶段耗时的组件
 	 */
 	private static void invokeBeanDefinitionRegistryPostProcessors(
 			Collection<? extends BeanDefinitionRegistryPostProcessor> postProcessors, BeanDefinitionRegistry registry, ApplicationStartup applicationStartup) {
@@ -308,6 +326,7 @@ final class PostProcessorRegistrationDelegate {
 		for (BeanDefinitionRegistryPostProcessor postProcessor : postProcessors) {
 			StartupStep postProcessBeanDefRegistry = applicationStartup.start("spring.context.beandef-registry.post-process")
 					.tag("postProcessor", postProcessor::toString);
+			// postProcessor 为 ConfigurationClassPostProcessor 时，进入其配置类解析入口。
 			postProcessor.postProcessBeanDefinitionRegistry(registry);
 			postProcessBeanDefRegistry.end();
 		}

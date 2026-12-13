@@ -983,6 +983,15 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	// Implementation of BeanDefinitionRegistry interface
 	//---------------------------------------------------------------------
 
+	/**
+	 * 校验并保存 BeanDefinition，同时维护定义名称列表；返回：无。
+	 * <p>学习笔记：今天的注册链路最终到达这里。beanDefinitionMap 保存创建规则，
+	 * 不同于保存单例实例的 singletonObjects。构造器注册内部处理器、register() 注册
+	 * 配置类，以及后续 refresh() 解析得到的定义，都可能经过此方法。
+	 * @param beanName 注册名称，也是 beanDefinitionMap 的键
+	 * @param beanDefinition 待注册或覆盖的定义
+	 * @throws BeanDefinitionStoreException 定义校验失败或不允许同名覆盖时抛出
+	 */
 	@Override
 	public void registerBeanDefinition(String beanName, BeanDefinition beanDefinition)
 			throws BeanDefinitionStoreException {
@@ -1000,6 +1009,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			}
 		}
 
+		// 同名定义已存在时，检查是否允许覆盖；这是定义冲突，不是单例实例缓存命中。
 		BeanDefinition existingDefinition = this.beanDefinitionMap.get(beanName);
 		if (existingDefinition != null) {
 			if (!isAllowBeanDefinitionOverriding()) {
@@ -1031,6 +1041,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		}
 		else {
 			if (hasBeanCreationStarted()) {
+				// 已开始创建 Bean 时，同步更新定义，并复制名称列表，避免影响已有遍历。
 				// Cannot modify startup-time collection elements anymore (for stable iteration)
 				synchronized (this.beanDefinitionMap) {
 					this.beanDefinitionMap.put(beanName, beanDefinition);
@@ -1043,6 +1054,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 			}
 			else {
 				// Still in startup registration phase
+				// 首次启动注册通常走这里：F8 执行 put 后，再观察 Map 才能看到新增定义。
+				// 可同时观察 beanName 和 beanDefinition，区分内部处理器定义与配置类定义。
 				this.beanDefinitionMap.put(beanName, beanDefinition);
 				this.beanDefinitionNames.add(beanName);
 				removeManualSingletonName(beanName);

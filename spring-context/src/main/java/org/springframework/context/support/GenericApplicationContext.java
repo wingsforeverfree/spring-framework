@@ -108,6 +108,8 @@ public class GenericApplicationContext extends AbstractApplicationContext implem
 
 	/**
 	 * Create a new GenericApplicationContext.
+	 * <p>学习笔记：注解容器先执行这个父类构造方法，创建实际管理定义和实例的
+	 * DefaultListableBeanFactory。此时尚未刷新容器。无入参；构造方法不返回值。
 	 * @see #registerBeanDefinition
 	 * @see #refresh
 	 */
@@ -335,6 +337,14 @@ public class GenericApplicationContext extends AbstractApplicationContext implem
 	// Implementation of BeanDefinitionRegistry
 	//---------------------------------------------------------------------
 
+	/**
+	 * 将 BeanDefinition 注册操作委托给当前容器内部的 BeanFactory；返回：无。
+	 * <p>学习笔记：reader 持有的 registry 是 ApplicationContext，最终通过这里
+	 * 转交给 DefaultListableBeanFactory。
+	 * @param beanName Bean 的注册名称
+	 * @param beanDefinition 描述 Bean 创建规则的定义，尚不是 Bean 实例
+	 * @throws BeanDefinitionStoreException 注册失败时抛出
+	 */
 	@Override
 	public void registerBeanDefinition(String beanName, BeanDefinition beanDefinition)
 			throws BeanDefinitionStoreException {

@@ -65,6 +65,7 @@ public class AnnotatedBeanDefinitionReader {
 	 * @param registry the {@code BeanFactory} to load bean definitions into,
 	 * in the form of a {@code BeanDefinitionRegistry}
 	 * @see #AnnotatedBeanDefinitionReader(BeanDefinitionRegistry, Environment)
+	 * <p>学习笔记：取得注册器的环境后，委托给双参数构造方法；构造方法不返回值。
 	 * @see #setEnvironment(Environment)
 	 */
 	public AnnotatedBeanDefinitionReader(BeanDefinitionRegistry registry) {
@@ -74,6 +75,8 @@ public class AnnotatedBeanDefinitionReader {
 	/**
 	 * Create a new {@code AnnotatedBeanDefinitionReader} for the given registry,
 	 * using the given {@link Environment}.
+	 * <p>学习笔记：准备条件判断器，并注册注解基础设施的 BeanDefinition。
+	 * 此处尚未创建或执行这些后置处理器；构造方法不返回值。
 	 * @param registry the {@code BeanFactory} to load bean definitions into,
 	 * in the form of a {@code BeanDefinitionRegistry}
 	 * @param environment the {@code Environment} to use when evaluating bean definition
@@ -85,6 +88,7 @@ public class AnnotatedBeanDefinitionReader {
 		Assert.notNull(environment, "Environment must not be null");
 		this.registry = registry;
 		this.conditionEvaluator = new ConditionEvaluator(registry, environment, null);
+		// 所以在 context.register(Config.class) 之前，容器中就可能已有内部处理器的定义。
 		AnnotationConfigUtils.registerAnnotationConfigProcessors(this.registry);
 	}
 
@@ -129,6 +133,7 @@ public class AnnotatedBeanDefinitionReader {
 	 * Register one or more component classes to be processed.
 	 * <p>Calls to {@code register} are idempotent; adding the same
 	 * component class more than once has no additional effect.
+	 * <p>学习笔记：逐个处理显式传入的组件类，这里不是包扫描入口；返回：无。
 	 * @param componentClasses one or more component classes,
 	 * e.g. {@link Configuration @Configuration} classes
 	 */
@@ -144,6 +149,7 @@ public class AnnotatedBeanDefinitionReader {
 	 * @param beanClass the class of the bean
 	 */
 	public void registerBean(Class<?> beanClass) {
+		// 将 beanClass 交给统一注册逻辑，使用默认名称生成策略；返回：无。
 		doRegisterBean(beanClass, null, null, null, null);
 	}
 
@@ -245,21 +251,29 @@ public class AnnotatedBeanDefinitionReader {
 	 * @param customizers one or more callbacks for customizing the factory's
 	 * {@link BeanDefinition}, e.g. setting a lazy-init or primary flag
 	 * @since 5.0
+	 * <p>学习笔记：将组件类转换成 BeanDefinition，处理条件、作用域、名称和公共注解，
+	 * 再交给注册器保存。此时不解析配置类中的 @Bean 方法，也不实例化业务 Bean。
+	 * 返回：无。
+	 * @param <T> 注册的 Bean 类型
 	 */
 	private <T> void doRegisterBean(Class<T> beanClass, @Nullable String name,
 			@Nullable Class<? extends Annotation>[] qualifiers, @Nullable Supplier<T> supplier,
 			@Nullable BeanDefinitionCustomizer[] customizers) {
 
+		// 把类及其注解元数据封装为定义；此处没有调用构造方法创建业务 Bean。
 		AnnotatedGenericBeanDefinition abd = new AnnotatedGenericBeanDefinition(beanClass);
+		// 条件不满足时跳过注册，例如 @Conditional（包括 @Profile）的条件判断。
 		if (this.conditionEvaluator.shouldSkip(abd.getMetadata())) {
 			return;
 		}
 
 		abd.setInstanceSupplier(supplier);
+		// 读取作用域并确定名称；未显式指定名称时，由 BeanNameGenerator 生成。
 		ScopeMetadata scopeMetadata = this.scopeMetadataResolver.resolveScopeMetadata(abd);
 		abd.setScope(scopeMetadata.getScopeName());
 		String beanName = (name != null ? name : this.beanNameGenerator.generateBeanName(abd, this.registry));
 
+		// 把 @Lazy、@Primary、@DependsOn 等公共注解转为 BeanDefinition 的属性。
 		AnnotationConfigUtils.processCommonDefinitionAnnotations(abd);
 		if (qualifiers != null) {
 			for (Class<? extends Annotation> qualifier : qualifiers) {
@@ -280,6 +294,7 @@ public class AnnotatedBeanDefinitionReader {
 			}
 		}
 
+		// Holder 包装定义和名称；必要时处理作用域代理，最后通过注册器保存定义。
 		BeanDefinitionHolder definitionHolder = new BeanDefinitionHolder(abd, beanName);
 		definitionHolder = AnnotationConfigUtils.applyScopedProxyMode(scopeMetadata, definitionHolder, this.registry);
 		BeanDefinitionReaderUtils.registerBeanDefinition(definitionHolder, this.registry);

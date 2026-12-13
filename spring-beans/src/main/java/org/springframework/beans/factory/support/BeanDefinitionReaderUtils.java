@@ -154,12 +154,14 @@ public abstract class BeanDefinitionReaderUtils {
 	 * @param definitionHolder the bean definition including name and aliases
 	 * @param registry the bean factory to register with
 	 * @throws BeanDefinitionStoreException if registration failed
+	 * <p>学习笔记：从 Holder 中取出名称和定义，先注册定义，再注册别名；返回：无。
+	 * 当前 registry 是 ApplicationContext，会继续委托给内部的 BeanFactory。
 	 */
 	public static void registerBeanDefinition(
 			BeanDefinitionHolder definitionHolder, BeanDefinitionRegistry registry)
 			throws BeanDefinitionStoreException {
 
-		// Register bean definition under primary name.
+		// 使用正式名称注册定义，尚未创建 Bean；别名也只是为同一个名称建立映射。
 		String beanName = definitionHolder.getBeanName();
 		registry.registerBeanDefinition(beanName, definitionHolder.getBeanDefinition());
 

@@ -230,6 +230,10 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 
 	/**
 	 * Derive further bean definitions from the configuration classes in the registry.
+	 * <p>学习笔记：执行到这里说明当前处理器已被 getBean() 创建并初始化。
+	 * Config、NameConfig 的定义已由 context.register() 注册；这里负责继续解析它们，
+	 * 注册其 @Bean 方法等产生的定义，而不是重复创建配置类实例。返回：无。
+	 * @param registry 保存已有定义、接收解析所得新定义的注册器
 	 */
 	@Override
 	public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) {
@@ -272,6 +276,9 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 	/**
 	 * Build and validate a configuration model based on the registry of
 	 * {@link Configuration} classes.
+	 * <p>学习笔记：先筛选配置类候选项，再解析配置模型，最后把解析结果转换为定义并注册。
+	 * 本测试可观察 Config、NameConfig 怎样产生 testBean、name 两个定义。返回：无。
+	 * @param registry 提供 BeanDefinition 查询和注册能力的注册器
 	 */
 	public void processConfigBeanDefinitions(BeanDefinitionRegistry registry) {
 		List<BeanDefinitionHolder> configCandidates = new ArrayList<>();
@@ -328,6 +335,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 		Set<ConfigurationClass> alreadyParsed = new HashSet<>(configCandidates.size());
 		do {
 			StartupStep processConfig = this.applicationStartup.start("spring.context.config-classes.parse");
+			// 解析配置类结构和注解，收集 @Bean 方法等元数据，不是在此执行这些工厂方法。
 			parser.parse(candidates);
 			parser.validate();
 
@@ -340,6 +348,7 @@ public class ConfigurationClassPostProcessor implements BeanDefinitionRegistryPo
 						registry, this.sourceExtractor, this.resourceLoader, this.environment,
 						this.importBeanNameGenerator, parser.getImportRegistry());
 			}
+			// 按解析模型注册定义；本测试在这里新增 testBean、name 的创建规则，实例稍后才创建。
 			this.reader.loadBeanDefinitions(configClasses);
 			alreadyParsed.addAll(configClasses);
 			processConfig.tag("classCount", () -> String.valueOf(configClasses.size())).end();
